@@ -7,7 +7,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Читаем файл кусками. Если места мало, увеличиваем буфер. */
 static char *read_source(FILE *file, size_t *length)
 {
     char chunk[BUFSIZ];
@@ -71,7 +70,6 @@ int main(int argc, char **argv)
         return EXIT_FAILURE;
     }
 
-    /* Вся работа с синтаксисом спрятана в модуле parser. */
     result = parse_source_n(source, length);
     if (result.status != PARSE_OK) {
         if (result.diagnostics.count != 0) {
@@ -97,7 +95,6 @@ int main(int argc, char **argv)
     status = EXIT_SUCCESS;
 
 done:
-    /* Здесь закрываем файлы и освобождаем память при любом исходе. */
     if (out) (void)fclose(out);
     if (status != EXIT_SUCCESS && wrote_output) (void)remove(argv[2]);
     parse_result_free(&result);

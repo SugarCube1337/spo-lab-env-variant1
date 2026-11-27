@@ -9,7 +9,7 @@ import tempfile
 
 
 DOT = r'''digraph AST {
-  graph [rankdir=LR];
+  graph [rankdir=TB];
   n100 [label="Program"];
   n100 -> n200 [label="функция"];
   n200 [label="Function\nmain"];

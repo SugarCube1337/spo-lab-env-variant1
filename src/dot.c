@@ -138,13 +138,11 @@ static void write_node(FILE *out, const AstNode *node)
     }
 }
 
-/* AST в памяти не меняем. Упрощаем только картинку DOT. */
 int ast_write_dot(FILE *out, const AstNode *root)
 {
     if (!out || !root) return 0;
-    /* Чёрно-белый граф: стандартные линии и рамки Graphviz. */
     fputs("digraph AST {\n"
-          "  graph [rankdir=LR, nodesep=0.28, ranksep=0.65];\n"
+          "  graph [rankdir=TB, nodesep=0.28, ranksep=0.65];\n"
           "  node [shape=box, fontname=\"DejaVu Sans\", fontsize=11];\n"
           "  edge [fontname=\"DejaVu Sans\", fontsize=9];\n", out);
     write_node(out, root);

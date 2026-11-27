@@ -23,6 +23,7 @@ int main() {
 }
 ```
 
+# $ PYTHONIOENCODING=utf-8 make PACKCC=/c/spo-tools/packcc-new.exe -j4 check
 ```bash
 make example INPUT=examples/own.spo OUTPUT=build/linux/own
 cat build/linux/own.txt

@@ -29,7 +29,7 @@ int main(void)
     assert(strstr(data, "fillcolor") == NULL);
     assert(strstr(data, "fontcolor") == NULL);
     assert(strstr(data, "color=") == NULL);
-    assert(strstr(data, "rankdir=LR") != NULL);
+    assert(strstr(data, "rankdir=TB") != NULL);
     assert(fclose(out) == 0);
     /* Проверяем новые узлы: на рисунке ветви if подписаны по смыслу. */
     {

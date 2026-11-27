@@ -1,0 +1,5 @@
+int main() {
+    int x = a + b * c + d;
+    int x = a * b + c * d;
+    3 = f(1, 2, 3) = a + b;
+}
