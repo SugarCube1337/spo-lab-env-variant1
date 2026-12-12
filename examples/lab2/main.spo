@@ -1,0 +1,9 @@
+main() {
+    int x = 3;
+    while (x > 0) {
+        if (x == 1) break;
+        show(x);
+        x = x - 1;
+    }
+    finish();
+}

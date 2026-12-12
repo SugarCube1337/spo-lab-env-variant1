@@ -5,7 +5,7 @@
 #include <string.h>
 
 /* Экранируем текст, чтобы кавычки и переносы не ломали DOT. */
-static void write_quoted(FILE *out, const char *s)
+void dot_write_escaped(FILE *out, const char *s)
 {
     size_t start = 0;
     size_t i;
@@ -49,7 +49,7 @@ static void write_node(FILE *out, const AstNode *node)
             ast_kind_name(node->kind));
     if (node->text) {
         fputs("\\n", out);
-        write_quoted(out, node->text);
+        dot_write_escaped(out, node->text);
     }
     fputs("\"];\n", out);
 

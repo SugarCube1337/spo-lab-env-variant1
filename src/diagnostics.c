@@ -4,17 +4,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-static void locate(const char *source, size_t offset, size_t *line, size_t *column)
+void diagnostics_locate(const char *source, size_t start, size_t offset,
+                        size_t *line, size_t *column)
 {
-    size_t i;
-    *line = 1;
-    *column = 1;
-    for (i = 0; i < offset; ++i) {
-        if (source[i] == '\r') {
-            ++*line;
-            *column = 1;
-            if (i + 1 < offset && source[i + 1] == '\n') ++i;
-        } else if (source[i] == '\n') {
+    if (!start) *line = *column = 1;
+    for (size_t i = start; i < offset; ++i) {
+        if (source[i] == '\n' && i && source[i - 1] == '\r') continue;
+        if (source[i] == '\r' || source[i] == '\n') {
             ++*line;
             *column = 1;
         } else {
@@ -53,7 +49,7 @@ int diagnostics_add(DiagnosticList *list, const char *source, size_t length,
     entry = &list->items[list->count++];
     entry->kind = kind;
     entry->offset = offset;
-    locate(source, offset, &entry->line, &entry->column);
+    diagnostics_locate(source, 0, offset, &entry->line, &entry->column);
     entry->message = copy;
     return 1;
 }

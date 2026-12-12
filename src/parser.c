@@ -10,6 +10,22 @@ int parse_next_byte(ParseSession *session)
     return session->input[session->cursor++];
 }
 
+void parse_mark(ParseSession *session, AstNode *node, size_t offset)
+{
+    if (!node || offset > session->input_length) return;
+    /* Вложенное присваивание может обрабатываться раньше внешнего. */
+    size_t start = offset >= session->marked_offset ? session->marked_offset : 0;
+    node->offset = offset;
+    node->line = session->marked_line;
+    node->column = session->marked_column;
+    diagnostics_locate((const char *)session->input, start, offset, &node->line, &node->column);
+    if (offset > session->marked_offset) {
+        session->marked_offset = offset;
+        session->marked_line = node->line;
+        session->marked_column = node->column;
+    }
+}
+
 void parse_record_error(ParseSession *session)
 {
     session->syntax_failed = 1;

@@ -104,6 +104,7 @@ do_statement <- 'do' !ident_char _ b:block _ 'while' !ident_char _ '(' _ c:expre
 
 break_statement <- 'break' !ident_char _ ';' {
     $$ = ast_make(auxil, AST_BREAK, NULL, NULL, NULL);
+    parse_mark(auxil, $$, $0s);
 }
 
 declaration <- t:type_ref spaces v:variable_list _ ';' {
@@ -131,8 +132,9 @@ expression_statement <- n:expression _ ';' {
 # Уровни приоритетов: присваивание слабее логики, умножение сильнее сложения.
 # Присваивание правоассоциативно: a = b = 1 -> a = (b = 1).
 expression <- e:assignment { $$ = e; }
-assignment <- l:logical_or _ '=' !'=' _ r:assignment {
+assignment <- l:logical_or _ < '=' > !'=' _ r:assignment {
     $$ = ast_make(auxil, AST_BINARY, "=", l, r);
+    parse_mark(auxil, $$, $1s);
 } / e:logical_or { $$ = e; }
 
 logical_or <- l:logical_or _ '||' _ r:logical_and {

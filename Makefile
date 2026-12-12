@@ -27,13 +27,16 @@ endif
 
 BUILD_DIR := build/$(PLATFORM)
 TARGET := $(BUILD_DIR)/spo-parser$(EXE)
+CFG_TARGET := $(BUILD_DIR)/spo-cfg$(EXE)
 DIAG_TEST := $(BUILD_DIR)/test-diagnostics$(EXE)
 AST_TEST := $(BUILD_DIR)/test-ast$(EXE)
 DOT_TEST := $(BUILD_DIR)/test-dot$(EXE)
 PARSER_TEST := $(BUILD_DIR)/test-parser$(EXE)
 SPEC_TEST := $(BUILD_DIR)/test-spec$(EXE)
+CFG_TEST := $(BUILD_DIR)/test-cfg$(EXE)
+CFG_OBJECTS := $(addprefix $(BUILD_DIR)/,cfg.o cfg_flow.o operation.o parser.o ast.o diagnostics.o language.o)
 PARSER_GENERATED := $(BUILD_DIR)/language.c $(BUILD_DIR)/language.h
-SOURCES := src/main.c src/parser.c src/ast.c src/diagnostics.c src/dot.c
+SOURCES := src/main.c src/source_io.c src/parser.c src/ast.c src/diagnostics.c src/dot.c
 PROJECT_OBJECTS := $(patsubst src/%.c,$(BUILD_DIR)/%.o,$(SOURCES))
 GENERATED_OBJECT := $(BUILD_DIR)/language.o
 INCLUDE_FLAGS := -I. -Iinclude -Isrc -I$(BUILD_DIR)
@@ -60,7 +63,7 @@ OUTPUT ?= $(BUILD_DIR)/custom
 .DEFAULT_GOAL := all
 .PHONY: all check test-unit run visualize visualize-extended demo demo-errors example artifacts debug clean doctor doctor-windows memcheck verify verify-windows strict asan-check
 
-all: $(TARGET)
+all: $(TARGET) $(CFG_TARGET)
 
 $(BUILD_DIR):
 	mkdir -p $@
@@ -75,17 +78,20 @@ ifeq ($(OS),Windows_NT)
 endif
 
 # Наши C-файлы: полная проверка предупреждений.
-$(BUILD_DIR)/%.o: src/%.c $(wildcard include/*.h) src/parser_internal.h Makefile | $(BUILD_DIR)
+$(BUILD_DIR)/%.o: src/%.c $(wildcard include/*.h src/*.h) Makefile | $(BUILD_DIR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(INCLUDE_FLAGS) -c $< -o $@
 
 # parser.c использует language.h, поэтому сначала создаём его.
 $(BUILD_DIR)/parser.o: $(BUILD_DIR)/language.h
 
 # Файл PackCC компилируем отдельно, чтобы не засорял вывод.
-$(GENERATED_OBJECT): $(PARSER_GENERATED) Makefile | $(BUILD_DIR)
+$(GENERATED_OBJECT): $(PARSER_GENERATED) src/parser_internal.h include/ast.h Makefile | $(BUILD_DIR)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(GENERATED_CFLAGS) $(INCLUDE_FLAGS) -c $(BUILD_DIR)/language.c -o $@
 
 $(TARGET): $(PROJECT_OBJECTS) $(GENERATED_OBJECT)
+	$(CC) $(LDFLAGS) $^ -o $@ $(LDLIBS)
+
+$(CFG_TARGET): $(BUILD_DIR)/cfg_main.o $(BUILD_DIR)/source_io.o $(BUILD_DIR)/cfg_dot.o $(BUILD_DIR)/cfg_text.o $(BUILD_DIR)/dot.o $(CFG_OBJECTS)
 	$(CC) $(LDFLAGS) $^ -o $@ $(LDLIBS)
 
 $(DIAG_TEST): tests/test_diagnostics.c src/diagnostics.c include/diagnostics.h | $(BUILD_DIR)
@@ -103,19 +109,51 @@ $(PARSER_TEST): tests/test_parser.c $(filter-out $(BUILD_DIR)/main.o,$(PROJECT_O
 $(SPEC_TEST): tests/test_spec.c $(filter-out $(BUILD_DIR)/main.o,$(PROJECT_OBJECTS)) $(GENERATED_OBJECT)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(INCLUDE_FLAGS) tests/test_spec.c $(filter-out $(BUILD_DIR)/main.o,$(PROJECT_OBJECTS)) $(GENERATED_OBJECT) -o $@ $(LDFLAGS) $(LDLIBS)
 
-test-unit: $(DIAG_TEST) $(AST_TEST) $(DOT_TEST) $(PARSER_TEST) $(SPEC_TEST)
+$(CFG_TEST): tests/test_cfg.c $(CFG_OBJECTS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(INCLUDE_FLAGS) $^ -o $@ $(LDFLAGS) $(LDLIBS)
+
+test-unit: $(DIAG_TEST) $(AST_TEST) $(DOT_TEST) $(PARSER_TEST) $(SPEC_TEST) $(CFG_TEST)
 	$(DIAG_TEST)
 	$(AST_TEST)
 	$(DOT_TEST)
 	$(PARSER_TEST)
 	$(SPEC_TEST)
+	$(CFG_TEST)
 
 # Основная проверка: тесты + готовые картинки и текстовые деревья.
 # Файлы создаём только после успешных тестов.
 check: all test-unit
 	$(PYTHON) tests/test_ast_text.py
+	$(PYTHON) tests/test_cfg_cli.py $(CFG_TARGET)
 	sh tests/check.sh $(TARGET)
 	$(MAKE) --no-print-directory artifacts
+
+.PHONY: lab2 lab2-steps lab2-example lab2-pastebin
+
+# Пример для защиты или свой файл через INPUT.
+lab2-example: INPUT = examples/lab2/own.spo
+lab2-pastebin: override INPUT = examples/lab2/pastebin.spo
+lab2-example lab2-pastebin: CFG_DIR = $(BUILD_DIR)/cfg/custom/$(basename $(notdir $(INPUT)))
+lab2-example lab2-pastebin: $(CFG_TARGET)
+	@mkdir -p "$(CFG_DIR)"
+	$(CFG_TARGET) -o "$(CFG_DIR)" "$(INPUT)"
+	$(CFG_TARGET) --dump "$(INPUT)" > "$(CFG_DIR)/blocks.txt"
+	@for graph in "$(CFG_DIR)"/*.dot; do dot -Tsvg "$$graph" -o "$${graph%.dot}.svg" || exit 1; done
+	@printf 'Графы и дерево операций: %s/\n' "$(CFG_DIR)"
+
+lab2-steps: $(CFG_TARGET) $(BUILD_DIR)/basic.txt $(BUILD_DIR)/basic.svg
+	@mkdir -p $(BUILD_DIR)/cfg
+	$(CFG_TARGET) -o $(BUILD_DIR)/cfg/steps examples/basic.spo examples/lab2/flow.spo
+	$(CFG_TARGET) --dump examples/basic.spo > $(BUILD_DIR)/cfg/steps/basic.txt
+	$(CFG_TARGET) --dump examples/lab2/flow.spo > $(BUILD_DIR)/cfg/steps/flow.txt
+	@for graph in $(BUILD_DIR)/cfg/steps/*.dot; do dot -Tsvg "$$graph" -o "$${graph%.dot}.svg" || exit 1; done
+
+lab2: $(CFG_TARGET) $(CFG_TEST) lab2-steps lab2-pastebin
+	$(CFG_TEST)
+	$(CFG_TARGET) -o $(BUILD_DIR)/cfg examples/lab2/main.spo examples/lab2/helpers.spo
+	$(CFG_TARGET) -o $(BUILD_DIR)/cfg/extended examples/extended.spo
+	@for graph in $(BUILD_DIR)/cfg/*.dot $(BUILD_DIR)/cfg/extended/*.dot; do dot -Tsvg "$$graph" -o "$${graph%.dot}.svg" || exit 1; done
+	@printf 'Графы DOT и SVG готовы в %s/cfg/\n' '$(BUILD_DIR)'
 
 # Разбор из examples/ в отдельные .dot, .txt, .svg.
 # Например: examples/basic.spo -> build/linux/basic.*
@@ -188,8 +226,8 @@ verify-windows: doctor-windows check
 	@printf 'ГОТОВО: native Windows .exe, тесты и графы собраны\n'
 
 # Valgrind проверяет и успешный, и неуспешный разбор.
-memcheck: all $(PARSER_TEST)
-	sh tests/memcheck.sh $(TARGET) $(PARSER_TEST)
+memcheck: all $(PARSER_TEST) $(CFG_TEST)
+	sh tests/memcheck.sh $(TARGET) $(PARSER_TEST) $(CFG_TARGET) $(CFG_TEST)
 
 # Строгая компиляция в отдельный каталог (не трогаем обычный build/linux).
 strict:

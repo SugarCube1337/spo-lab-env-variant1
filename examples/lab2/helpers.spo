@@ -1,0 +1,9 @@
+print(value);
+
+show(int value) {
+    print(value);
+}
+
+finish() {
+    print("done");
+}

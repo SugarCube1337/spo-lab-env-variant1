@@ -3,8 +3,12 @@
 
 #include <stdio.h>
 #include "ast.h"
+#include "cfg.h"
 
 /* 1 — файл записан, 0 — ошибка записи. */
 int ast_write_dot(FILE *out, const AstNode *root);
+int cfg_write_dot(FILE *out, const CfgFunction *function);
+int calls_write_dot(FILE *out, const CfgProgram *program);
+void dot_write_escaped(FILE *out, const char *text);
 
 #endif

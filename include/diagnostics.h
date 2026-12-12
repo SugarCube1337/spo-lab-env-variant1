@@ -24,6 +24,10 @@ typedef struct {
     size_t capacity;
 } DiagnosticList;
 
+/* Продвигает координаты по диапазону [start, offset). При start == 0 начинает с 1:1. */
+void diagnostics_locate(const char *source, size_t start, size_t offset,
+                        size_t *line, size_t *column);
+
 /* 1 — запись добавлена, 0 — не хватило памяти. */
 int diagnostics_add(DiagnosticList *list, const char *source, size_t length,
                     DiagnosticKind kind, size_t offset, const char *message);

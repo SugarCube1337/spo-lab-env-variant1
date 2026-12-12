@@ -18,6 +18,7 @@ typedef struct AstNode {
     struct AstNode *left;            /* первый дочерний узел */
     struct AstNode *right;           /* второй дочерний узел */
     struct AstNode *allocated_next;  /* цепочка для освобождения памяти */
+    size_t offset, line, column;     /* позиция для логических ошибок, 0:0 если неизвестна */
 } AstNode;
 
 struct ParseSession;

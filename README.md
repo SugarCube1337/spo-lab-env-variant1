@@ -1,11 +1,48 @@
-# СПО — лабораторная №1, вариант 1
+# СПО — лабораторные №1 и №2, вариант 1
+
+## Лабораторная №2. Граф потока управления
+
+[Шпаргалка для защиты](docs/defense-lab2.md) · [Разбор реализации](docs/lab2.md)
+
+В терминале Ubuntu из корня проекта выполни
+
+```bash
+make -j4 lab2
+make lab2-example
+build/linux/spo-cfg --dump examples/basic.spo
+```
+
+Свой пример редактируй в [examples/lab2/own.spo](examples/lab2/own.spo).
+Команда `make lab2-example` обновит [блоки](build/linux/cfg/custom/own/blocks.txt),
+[граф main](build/linux/cfg/custom/own/own.main.svg) и [граф вызовов](build/linux/cfg/custom/own/calls.svg).
+Для другого файла укажи `make lab2-example INPUT=examples/lab2/flow.spo`.
+Адаптированный [пример Pastebin](examples/lab2/pastebin.spo) собирается командой `make lab2-pastebin`.
+
+Режим `--dump` показывает сигнатуры, переходы и деревья операций в терминале.
+Сравни [дерево из первой работы](build/linux/basic.txt), [операции по блокам](build/linux/cfg/steps/basic.txt)
+и [граф второй работы](build/linux/cfg/steps/basic.main.svg) для [basic.spo](examples/basic.spo).
+Затем разбери [условие и два вида циклов](examples/lab2/flow.spo).
+В конце открой [пример с break](examples/lab2/main.spo) и [его граф](build/linux/cfg/main.main.svg).
+Подробный разбор, интерфейс модуля и результаты тестирования есть в [docs/lab2.md](docs/lab2.md).
+
+Для своих файлов укажи каталог результатов и один или несколько исходников
+
+```bash
+build/linux/spo-cfg -o build/linux/my-graphs examples/lab2/main.spo examples/lab2/helpers.spo
+dot -Tsvg build/linux/my-graphs/main.main.dot -o build/linux/my-graphs/main.main.svg
+```
+
+Без `-o` файлы DOT создаются рядом с исходниками. Для проверки ошибок запусти
+`build/linux/spo-cfg examples/lab2/invalid.spo`. Общие тесты запускаются командой `make -j4 verify`.
+
+## Лабораторная №1. Синтаксическое дерево
 
 Парсер на **C + PackCC**: разбирает текст, строит AST и сохраняет его в Graphviz DOT. Сам код не выполняет.
 
 ## Сборка и проверка (WSL)
 
 ```bash
-make -j4             # собрать парсер
+make -j4             # собрать парсер и анализатор CFG
 make -j4 check       # тесты и деревья DOT/TXT/SVG
 make memcheck        # проверка памяти (Valgrind)
 ```
