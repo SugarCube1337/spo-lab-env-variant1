@@ -1,0 +1,13 @@
+show(int value);
+
+main() {
+    int x = 2 + 3 * 4;
+
+    if (x > 10) {
+        show(x);
+    } else {
+        show(0);
+    }
+
+    x = x - 1;
+}

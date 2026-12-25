@@ -13,12 +13,20 @@ build/linux/spo-cfg --dump examples/basic.spo
 ```
 
 Свой пример редактируй в [examples/lab2/own.spo](examples/lab2/own.spo).
-Команда `make lab2-example` обновит [блоки](build/linux/cfg/custom/own/blocks.txt),
+Команда `make lab2-example` обновит [деревья операций](build/linux/cfg/custom/own/operations.svg),
+[блоки в TXT](build/linux/cfg/custom/own/blocks.txt),
 [граф main](build/linux/cfg/custom/own/own.main.svg) и [граф вызовов](build/linux/cfg/custom/own/calls.svg).
 Для другого файла укажи `make lab2-example INPUT=examples/lab2/flow.spo`.
 Адаптированный [пример Pastebin](examples/lab2/pastebin.spo) собирается командой `make lab2-pastebin`.
 
 Режим `--dump` показывает сигнатуры, переходы и деревья операций в терминале.
+Режим `--operations` выводит DOT с отдельным деревом для каждого блока с операциями.
+Чтобы получить только картинку, выполни в WSL
+
+```bash
+build/linux/spo-cfg --operations examples/lab2/own.spo | dot -Tsvg -o build/linux/operations.svg
+```
+
 Сравни [дерево из первой работы](build/linux/basic.txt), [операции по блокам](build/linux/cfg/steps/basic.txt)
 и [граф второй работы](build/linux/cfg/steps/basic.main.svg) для [basic.spo](examples/basic.spo).
 Затем разбери [условие и два вида циклов](examples/lab2/flow.spo).

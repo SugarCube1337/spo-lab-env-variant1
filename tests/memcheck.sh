@@ -45,5 +45,6 @@ run_case invalid 1 "$binary" examples/invalid.spo "$tmpdir/invalid.dot"
 run_case unit 0 "$parser_test"
 run_case cfg-unit 0 "$4"
 run_case cfg-dump 0 "$3" --dump examples/basic.spo examples/extended.spo
+run_case cfg-operations 0 "$3" --operations examples/lab2/main.spo examples/extended.spo
 run_case cfg-valid 0 "$3" -o "$tmpdir" examples/lab2/main.spo examples/lab2/helpers.spo
 run_case cfg-invalid 1 "$3" -o "$tmpdir" examples/lab2/invalid.spo examples/invalid.spo

@@ -182,6 +182,15 @@ const OperationNode *cfg_signature_parameter_type(const CfgSignature *s, size_t 
 size_t cfg_block_id(const CfgBlock *b) { return b->id; }
 CfgBlockKind cfg_block_kind(const CfgBlock *b) { return b->kind; }
 const OperationNode *cfg_block_operations(const CfgBlock *b) { return b->operations; }
-const CfgBlock *cfg_block_next(const CfgBlock *b) { return b->next; }
-const CfgBlock *cfg_block_true(const CfgBlock *b) { return b->on_true; }
-const CfgBlock *cfg_block_false(const CfgBlock *b) { return b->on_false; }
+const CfgBlock *cfg_block_next(const CfgBlock *b)
+{
+    return b->kind == CFG_BLOCK_ENTRY || b->kind == CFG_BLOCK_BASIC ? b->next : NULL;
+}
+const CfgBlock *cfg_block_true(const CfgBlock *b)
+{
+    return b->kind == CFG_BLOCK_CONDITION ? b->on_true : NULL;
+}
+const CfgBlock *cfg_block_false(const CfgBlock *b)
+{
+    return b->kind == CFG_BLOCK_CONDITION ? b->on_false : NULL;
+}

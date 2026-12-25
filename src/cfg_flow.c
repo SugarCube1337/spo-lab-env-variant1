@@ -100,9 +100,12 @@ static void visit(CfgBlock *block, CfgBlock **order, size_t *start)
 {
     if (!block || block->id != SIZE_MAX) return;
     block->id = 0; /* Отметка до обхода обратных рёбер. */
-    visit(block->next, order, start);
-    visit(block->on_false, order, start);
-    visit(block->on_true, order, start);
+    if (block->kind == CFG_BLOCK_CONDITION) {
+        visit(block->on_false, order, start);
+        visit(block->on_true, order, start);
+    } else if (block->kind != CFG_BLOCK_EXIT) {
+        visit(block->next, order, start);
+    }
     order[--*start] = block;
 }
 

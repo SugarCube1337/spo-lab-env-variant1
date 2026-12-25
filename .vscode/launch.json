@@ -2,6 +2,18 @@
   "version": "0.2.0",
   "configurations": [
     {
+      "name": "ЛР2 — граф текущего .spo (WSL / GDB)",
+      "type": "cppdbg",
+      "request": "launch",
+      "program": "${workspaceFolder}/build/linux/spo-cfg",
+      "args": ["--dump", "${file}"],
+      "cwd": "${workspaceFolder}",
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "/usr/bin/gdb",
+      "preLaunchTask": "make: build"
+    },
+    {
       "name": "Отладка парсера (WSL / GDB)",
       "type": "cppdbg",
       "request": "launch",

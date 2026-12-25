@@ -118,15 +118,17 @@ int main(int argc, char **argv)
     int first = 1;
     const char *dir = NULL;
     int dump = argc > 1 && strcmp(argv[1], "--dump") == 0;
-    if (dump) {
+    int operations = argc > 1 && strcmp(argv[1], "--operations") == 0;
+    if (dump || operations) {
         first = 2;
     } else if (argc > 1 && strcmp(argv[1], "-o") == 0) {
         dir = argv[2];
         first = 3;
     }
     if (argc <= first || (dir && !*dir) ||
-        strcmp(argv[first], "--dump") == 0 || strcmp(argv[first], "-o") == 0) {
-        fprintf(stderr, "usage: %s [--dump | -o OUTPUT_DIR] INPUT.spo [INPUT.spo ...]\n", argv[0]);
+        strcmp(argv[first], "--dump") == 0 || strcmp(argv[first], "--operations") == 0 ||
+        strcmp(argv[first], "-o") == 0) {
+        fprintf(stderr, "usage: %s [--dump | --operations | -o OUTPUT_DIR] INPUT.spo [INPUT.spo ...]\n", argv[0]);
         return EXIT_FAILURE;
     }
     size_t count = (size_t)(argc - first);
@@ -159,9 +161,11 @@ int main(int argc, char **argv)
         fprintf(stderr, "%s:%zu:%zu: CFG error: %s\n", d->filename, d->line, d->column, d->message);
     }
     ok = ok && result.status == CFG_OK;
-    if (ok && dump) {
-        ok = cfg_write_text(stdout, result.program) && fflush(stdout) == 0;
-        if (!ok) fprintf(stderr, "cannot write CFG to stdout\n");
+    if (ok && (dump || operations)) {
+        ok = operations ? operations_write_dot(stdout, result.program)
+                        : cfg_write_text(stdout, result.program);
+        if (fflush(stdout) != 0) ok = 0;
+        if (!ok) fprintf(stderr, "cannot write to stdout\n");
     } else if (ok) {
         ok = write_program(result.program, dir, argv[first]);
     }

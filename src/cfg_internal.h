@@ -19,7 +19,11 @@ struct CfgBlock {
     size_t id;
     CfgBlockKind kind;
     OperationNode *operations;
-    CfgBlock *next, *on_true, *on_false;
+    /* Вид блока определяет доступные переходы. */
+    union {
+        CfgBlock *next;
+        struct { CfgBlock *on_true, *on_false; };
+    };
 };
 
 struct CfgFunction {

@@ -1,8 +1,10 @@
 """Проверка CLI второй лабораторной в отдельном временном каталоге."""
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 
 
 def run(*args, success=True):
@@ -14,11 +16,41 @@ def run(*args, success=True):
     return result.stderr
 
 
-def dump(*files):
-    result = subprocess.run([sys.argv[1], "--dump", *files], capture_output=True,
+def read_output(mode, *files):
+    result = subprocess.run([sys.argv[1], mode, *files], capture_output=True,
                             text=True, encoding="utf-8", timeout=10)
     assert result.returncode == 0 and not result.stderr, result.stderr
     return result.stdout
+
+
+def dump(*files):
+    return read_output("--dump", *files)
+
+
+def check_operations(*files):
+    graph = read_output("--operations", *files)
+    # Восстанавливаем связи по отступам текстового дерева.
+    parents, kinds, edges = [], [], set()
+    roots = 0
+    for line in dump(*files).splitlines():
+        if not line.startswith("    "):
+            continue
+        depth = (len(line) - len(line.lstrip())) // 2 - 2
+        del parents[depth:]
+        if parents:
+            edges.add((parents[-1], len(kinds)))
+        else:
+            roots += 1
+        parents.append(len(kinds))
+        kinds.append(line.split()[0])
+    assert re.findall(r'n\d+ \[label="([^"\\]+)', graph) == kinds
+    assert {(int(a), int(b)) for a, b in re.findall(r'n(\d+) -> n(\d+)', graph)} == edges
+    svg = subprocess.run(["dot", "-Tsvg"], input=graph.encode(), capture_output=True, check=True)
+    groups = list(ET.fromstring(svg.stdout).iter("{http://www.w3.org/2000/svg}g"))
+    assert sum(g.get("class") == "cluster" for g in groups) == roots
+    if kinds:
+        assert sum(g.get("class") == "node" for g in groups) == len(kinds)
+    return graph
 
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -26,15 +58,26 @@ with tempfile.TemporaryDirectory() as tmp:
     linear = root / "linear.spo"
     linear.write_text("int sum(int a, int b); main(){ int x = 2 + 3 * 4; sum(x, x); }")
     text = dump(linear, "examples/lab2/flow.spo")
+    graph = check_operations(linear, "examples/lab2/flow.spo")
+    assert "main()   /   B1   BASIC" in graph and "B1   CONDITION" in graph
+    assert 'label="*"' in graph and 'label="+"' in graph
+    extended = check_operations("examples/extended.spo")
+    values = dump("examples/extended.spo")
+    assert "type int[,]" in values and "type int[]" in values
+    for token in ("0x2A", "0b101", "10", "'Z'", "true", r'"hello\\n"'):
+        assert f"literal {token}\n" in values
+        assert "literal\\n" + token.replace("\\", "\\\\").replace('"', '\\"') in extended
+    for symbol in ("&&", "||", "!", ">=", "!=", "<<", "[]"):
+        assert f'label="{symbol}"' in extended
     assert list(root.iterdir()) == [linear]
     assert "int sum(int a, int b)  [prototype]" in text
-    assert "B0 ENTRY -> B1\n  B1 BASIC -> B2\n    OP_SEQUENCE" in text
-    assert ("OP_BINARY +\n"
-            "            OP_INTEGER 2\n"
-            "            OP_BINARY *\n"
-            "              OP_INTEGER 3\n"
-            "              OP_INTEGER 4") in text
-    assert "OP_CALL\n        OP_IDENTIFIER sum" in text
+    assert "B0 ENTRY -> B1\n  B1 BASIC -> B2\n    seq" in text
+    assert ("+\n"
+            "            literal 2\n"
+            "            *\n"
+            "              literal 3\n"
+            "              literal 4") in text
+    assert "call\n        id sum" in text
     choose, countdown = text.split("countdown(int x)")
     assert "B1 CONDITION  true -> B2  false -> B3" in choose
     assert "B2 BASIC -> B4" in choose and "B3 BASIC -> B4" in choose
@@ -42,21 +85,34 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "B2 BASIC -> B1" in countdown
     assert "B2 CONDITION  true -> B1  false -> B3" in repeat
     assert "usage" in run("--dump", success=False)
+    assert "usage" in run("--operations", success=False)
+    assert "break outside loop" in run("--operations", "examples/lab2/invalid.spo", success=False)
     assert "break outside loop" in run("--dump", "examples/lab2/invalid.spo", success=False)
 
     # В примере Pastebin break и continue переданы как строки.
     sample = "examples/lab2/pastebin.spo"
+    check_operations(sample)
     text = dump(sample)
-    assert 'OP_STRING "break"' in text and 'OP_STRING "continue"' in text
-    assert "OP_BREAK" not in text
+    assert 'literal "break"' in text and 'literal "continue"' in text
+    assert not re.search(r"^ +break$", text, re.M)
     assert text.count(" CONDITION ") == 19
-    assert "OP_ASSIGN =" in text and "OP_BINARY +" in text
+    assert re.search(r"^ +=$", text, re.M) and re.search(r"^ +\+$", text, re.M)
     graphs = root / "pastebin"
     run("-o", graphs, sample)
     calls = (graphs / "calls.dot").read_text()
     for callee in ("printf", "x", "y", "z"):
         assert f'"main" -> "{callee}"' in calls
     assert "break" not in calls and "continue" not in calls
+
+    # Обе ветви пусты, но переходов по условию всё равно два.
+    branch = root / "branch.spo"
+    branch.write_text("test(x){ if(x){} else {} }")
+    branch_dir = root / "branch"
+    run("-o", branch_dir, branch)
+    graph = (branch_dir / "branch.test.dot").read_text()
+    assert re.findall(r"^  B\d+ -> .*", graph, re.M) == [
+        "  B0 -> B1;", '  B1 -> B2 [label="true"];', '  B1 -> B2 [label="false"];'
+    ]
 
     lib = root / "lib.spo"
     lib.write_text("int foo(n); int foo(n){ if(n) foo(n-1); "
@@ -65,6 +121,10 @@ with tempfile.TemporaryDirectory() as tmp:
     app.mkdir()
     main = app / "program.spo"
     main.write_text(r'main(){ if (ready()) foo(bar(1)); log("a\"b"); }')
+    assert 'label="break"' in check_operations(lib, main)
+    empty = root / "empty.spo"
+    empty.write_text("external(); empty(){}")
+    assert "No operations" in check_operations(empty)
     run(lib, main)
     assert (root / "lib.foo.dot").is_file()
     assert "entry" in (root / "lib.foo.dot").read_text()

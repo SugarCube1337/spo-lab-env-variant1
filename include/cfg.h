@@ -47,6 +47,7 @@ const OperationNode *cfg_signature_parameter_type(const CfgSignature *signature,
 size_t cfg_block_id(const CfgBlock *block);
 CfgBlockKind cfg_block_kind(const CfgBlock *block);
 const OperationNode *cfg_block_operations(const CfgBlock *block);
+/* Для отсутствующего перехода возвращается NULL. */
 const CfgBlock *cfg_block_next(const CfgBlock *block);
 const CfgBlock *cfg_block_true(const CfgBlock *block);
 const CfgBlock *cfg_block_false(const CfgBlock *block);

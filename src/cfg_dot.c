@@ -18,7 +18,7 @@ static void print_expr(FILE *out, const OperationNode *op)
     const OperationNode *right = operation_operand(op, 1);
     const char *text = operation_text(op);
     switch (operation_kind(op)) {
-        case OP_SEQUENCE:
+        case OP_SEQ:
             for (size_t i = 0; i < operation_operand_count(op); ++i) {
                 fputs("\\l", out);
                 print_expr(out, operation_operand(op, i));
@@ -26,27 +26,20 @@ static void print_expr(FILE *out, const OperationNode *op)
             }
             fputs("\\l", out);
             break;
-        case OP_DECLARATION:
+        case OP_DECL:
             print_expr(out, left);
             fputs(" ", out);
-            print_list(out, op, 1);
-            break;
-        case OP_VARIABLE:
-            print_expr(out, left);
-            if (right) { fputs(" = ", out); print_expr(out, right); }
-            break;
-        case OP_ASSIGN:
-        case OP_BINARY:
-            fputs("(", out);
-            print_expr(out, left);
-            fprintf(out, " %s ", text);
-            print_expr(out, right);
-            fputs(")", out);
-            break;
-        case OP_UNARY:
-            fprintf(out, "%s(", text);
-            print_expr(out, left);
-            fputs(")", out);
+            for (size_t i = 1; i < operation_operand_count(op); ++i) {
+                const OperationNode *var = operation_operand(op, i);
+                if (i != 1) fputs(", ", out);
+                if (operation_kind(var) == OP_ASSIGN) {
+                    print_expr(out, operation_operand(var, 0));
+                    fputs(" = ", out);
+                    print_expr(out, operation_operand(var, 1));
+                } else {
+                    print_expr(out, var);
+                }
+            }
             break;
         case OP_CALL:
         case OP_INDEX:
@@ -55,12 +48,22 @@ static void print_expr(FILE *out, const OperationNode *op)
             print_list(out, op, 1);
             fputs(operation_kind(op) == OP_CALL ? ")" : "]", out);
             break;
-        case OP_ARRAY_TYPE:
-            print_expr(out, left);
-            fputs(text, out);
+        case OP_IDENTIFIER:
+        case OP_LITERAL:
+        case OP_TYPE:
+        case OP_BREAK:
+            dot_write_escaped(out, text);
             break;
-        case OP_BREAK: fputs("break", out); break;
-        default: dot_write_escaped(out, text); break;
+        default:
+            if (!right) fputs(text, out);
+            fputs("(", out);
+            print_expr(out, left);
+            if (right) {
+                fprintf(out, " %s ", text);
+                print_expr(out, right);
+            }
+            fputs(")", out);
+            break;
     }
 }
 
@@ -83,7 +86,7 @@ int cfg_write_dot(FILE *out, const CfgFunction *f)
         if (kind == CFG_BLOCK_ENTRY) fputs("  entry", out);
         if (kind == CFG_BLOCK_EXIT) fputs("  exit", out);
         if (ops) {
-            if (operation_kind(ops) != OP_SEQUENCE) fputs("\\n", out);
+            if (operation_kind(ops) != OP_SEQ) fputs("\\n", out);
             print_expr(out, ops);
         }
         fputs("\"];\n", out);
@@ -94,6 +97,56 @@ int cfg_write_dot(FILE *out, const CfgFunction *f)
             fprintf(out, "  B%zu -> B%zu [label=\"false\"];\n", i, cfg_block_id(cfg_block_false(b)));
         }
     }
+    fputs("}\n", out);
+    return !ferror(out);
+}
+
+/* Нумерация общая для всех деревьев на листе. */
+static size_t write_operation(FILE *out, const OperationNode *op, size_t *next_id)
+{
+    size_t id = (*next_id)++;
+    fprintf(out, "    n%zu [label=\"", id);
+    const char *label = operand_label(op);
+    if (label) fprintf(out, "%s\\n", label);
+    dot_write_escaped(out, operation_text(op));
+    size_t count = operation_operand_count(op);
+    fputs(count ? "\", fillcolor=\"#e7edf1\"];\n" : "\"];\n", out);
+    for (size_t i = 0; i < count; ++i) {
+        size_t child = write_operation(out, operation_operand(op, i), next_id);
+        fprintf(out, "    n%zu -> n%zu [tooltip=\"operand %zu\"];\n", id, child, i);
+    }
+    return id;
+}
+
+int operations_write_dot(FILE *out, const CfgProgram *program)
+{
+    if (!out || !program) return 0;
+    fputs("digraph Operations {\n"
+          "  graph [pack=14, packmode=\"array_u\", ordering=out, nodesep=0.25,"
+          " ranksep=0.38, fontname=\"DejaVu Sans\", labelloc=t, pad=0.15];\n"
+          "  node [shape=box, style=\"rounded,filled\", fillcolor=white,"
+          " fontname=\"DejaVu Sans Mono\", fontsize=11];\n"
+          "  edge [arrowsize=0.7];\n", out);
+    size_t next_id = 0;
+    size_t group = 0;
+    for (size_t i = 0; i < cfg_program_function_count(program); ++i) {
+        const CfgFunction *f = cfg_program_function(program, i);
+        for (size_t j = 0; j < cfg_function_block_count(f); ++j) {
+            const CfgBlock *block = cfg_function_block(f, j);
+            const OperationNode *op = cfg_block_operations(block);
+            if (!op) continue;
+            ++group;
+            fprintf(out, "  subgraph cluster_%zu {\n"
+                         "    graph [sortv=%zu, style=rounded, margin=14, label=\"",
+                    group, group);
+            cfg_print_signature(out, f);
+            fprintf(out, "   /   B%zu   %s\"];\n", cfg_block_id(block),
+                    cfg_block_kind(block) == CFG_BLOCK_CONDITION ? "CONDITION" : "BASIC");
+            write_operation(out, op, &next_id);
+            fputs("  }\n", out);
+        }
+    }
+    if (!group) fputs("  empty [shape=plaintext, label=\"No operations\"];\n", out);
     fputs("}\n", out);
     return !ferror(out);
 }

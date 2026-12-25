@@ -138,6 +138,7 @@ lab2-example lab2-pastebin: $(CFG_TARGET)
 	@mkdir -p "$(CFG_DIR)"
 	$(CFG_TARGET) -o "$(CFG_DIR)" "$(INPUT)"
 	$(CFG_TARGET) --dump "$(INPUT)" > "$(CFG_DIR)/blocks.txt"
+	$(CFG_TARGET) --operations "$(INPUT)" > "$(CFG_DIR)/operations.dot"
 	@for graph in "$(CFG_DIR)"/*.dot; do dot -Tsvg "$$graph" -o "$${graph%.dot}.svg" || exit 1; done
 	@printf 'Графы и дерево операций: %s/\n' "$(CFG_DIR)"
 
@@ -146,12 +147,15 @@ lab2-steps: $(CFG_TARGET) $(BUILD_DIR)/basic.txt $(BUILD_DIR)/basic.svg
 	$(CFG_TARGET) -o $(BUILD_DIR)/cfg/steps examples/basic.spo examples/lab2/flow.spo
 	$(CFG_TARGET) --dump examples/basic.spo > $(BUILD_DIR)/cfg/steps/basic.txt
 	$(CFG_TARGET) --dump examples/lab2/flow.spo > $(BUILD_DIR)/cfg/steps/flow.txt
+	$(CFG_TARGET) --operations examples/basic.spo examples/lab2/flow.spo > $(BUILD_DIR)/cfg/steps/operations.dot
 	@for graph in $(BUILD_DIR)/cfg/steps/*.dot; do dot -Tsvg "$$graph" -o "$${graph%.dot}.svg" || exit 1; done
 
 lab2: $(CFG_TARGET) $(CFG_TEST) lab2-steps lab2-pastebin
 	$(CFG_TEST)
 	$(CFG_TARGET) -o $(BUILD_DIR)/cfg examples/lab2/main.spo examples/lab2/helpers.spo
 	$(CFG_TARGET) -o $(BUILD_DIR)/cfg/extended examples/extended.spo
+	$(CFG_TARGET) --operations examples/lab2/main.spo examples/lab2/helpers.spo > $(BUILD_DIR)/cfg/operations.dot
+	$(CFG_TARGET) --operations examples/extended.spo > $(BUILD_DIR)/cfg/extended/operations.dot
 	@for graph in $(BUILD_DIR)/cfg/*.dot $(BUILD_DIR)/cfg/extended/*.dot; do dot -Tsvg "$$graph" -o "$${graph%.dot}.svg" || exit 1; done
 	@printf 'Графы DOT и SVG готовы в %s/cfg/\n' '$(BUILD_DIR)'
 

@@ -13,7 +13,7 @@
 static int test_operations(void)
 {
     char name[] = "api.spo";
-    ParseResult a = parse_source("int[,] sum(int[] xs, n);");
+    ParseResult a = parse_source("int[,] sum(int[][,] xs, n);");
     ParseResult b = parse_source("main(){int x=1,y; xs[0]=sum(x,2+3*4); } empty(){}");
     CfgInputFile files[] = {{name, a.root}, {"main.spo", b.root}};
     CfgResult r = cfg_build(files, 2);
@@ -25,9 +25,12 @@ static int test_operations(void)
     CHECK(!cfg_function_has_body(f) && !cfg_function_entry(f));
     CHECK(strcmp(cfg_function_filename(f), "api.spo") == 0);
     const CfgSignature *sig = cfg_function_signature(f);
-    CHECK(strcmp(operation_text(cfg_signature_return_type(sig)), "[,]") == 0);
+    CHECK(operation_kind(cfg_signature_return_type(sig)) == OP_TYPE);
+    CHECK(strcmp(operation_text(cfg_signature_return_type(sig)), "int[,]") == 0);
     CHECK(cfg_signature_parameter_count(sig) == 2);
-    CHECK(operation_kind(cfg_signature_parameter_type(sig, 0)) == OP_ARRAY_TYPE);
+    const OperationNode *type = cfg_signature_parameter_type(sig, 0);
+    CHECK(operation_kind(type) == OP_TYPE && operation_operand_count(type) == 0);
+    CHECK(strcmp(operation_text(type), "int[][,]") == 0);
     CHECK(strcmp(cfg_signature_parameter_name(sig, 1), "n") == 0);
     CHECK(!cfg_signature_parameter_type(sig, 1));
 
@@ -35,22 +38,69 @@ static int test_operations(void)
     CHECK(cfg_function_block_count(f) == 3 && !cfg_function_block(f, 3));
     const CfgBlock *body = cfg_block_next(cfg_function_entry(f));
     CHECK(cfg_block_next(body) == cfg_function_exit(f));
+    CHECK(!cfg_block_true(cfg_function_entry(f)) && !cfg_block_false(cfg_function_entry(f)));
+    CHECK(!cfg_block_true(body) && !cfg_block_false(body));
+    const CfgBlock *exit_block = cfg_function_exit(f);
+    CHECK(!cfg_block_next(exit_block) && !cfg_block_true(exit_block) && !cfg_block_false(exit_block));
     const OperationNode *seq = cfg_block_operations(body);
-    CHECK(operation_kind(seq) == OP_SEQUENCE && operation_operand_count(seq) == 2);
+    CHECK(operation_kind(seq) == OP_SEQ && operation_operand_count(seq) == 2);
     const OperationNode *decl = operation_operand(seq, 0);
-    CHECK(operation_kind(decl) == OP_DECLARATION && operation_operand_count(decl) == 3);
+    CHECK(operation_kind(decl) == OP_DECL && operation_operand_count(decl) == 3);
+    CHECK(operation_kind(operation_operand(decl, 0)) == OP_TYPE);
+    CHECK(operation_kind(operation_operand(decl, 1)) == OP_ASSIGN);
+    const OperationNode *value = operation_operand(operation_operand(decl, 1), 1);
+    CHECK(operation_kind(value) == OP_LITERAL && strcmp(operation_text(value), "1") == 0);
+    CHECK(operation_kind(operation_operand(decl, 2)) == OP_IDENTIFIER);
     const OperationNode *assign = operation_operand(seq, 1);
     CHECK(operation_kind(assign) == OP_ASSIGN);
     CHECK(operation_kind(operation_operand(assign, 0)) == OP_INDEX);
     const OperationNode *call = operation_operand(assign, 1);
     CHECK(operation_kind(call) == OP_CALL && operation_operand_count(call) == 3);
     const OperationNode *add = operation_operand(call, 2);
+    CHECK(operation_kind(add) == OP_ADD && operation_kind(operation_operand(add, 1)) == OP_MUL);
     CHECK(strcmp(operation_text(add), "+") == 0);
     CHECK(strcmp(operation_text(operation_operand(add, 1)), "*") == 0);
     f = cfg_program_function(r.program, 2);
     CHECK(cfg_block_next(cfg_function_entry(f)) == cfg_function_exit(f));
     cfg_result_free(&r);
     cfg_result_free(&r);
+    return 1;
+}
+
+static int test_operators(void)
+{
+    static const struct {
+        const char *symbol;
+        OperationKind kind;
+        size_t arity;
+    } cases[] = {
+        {"=", OP_ASSIGN, 2}, {"+", OP_ADD, 2}, {"-", OP_SUB, 2},
+        {"*", OP_MUL, 2}, {"/", OP_DIV, 2}, {"%", OP_MOD, 2},
+        {"<<", OP_SHL, 2}, {">>", OP_SHR, 2}, {"&", OP_BIT_AND, 2},
+        {"|", OP_BIT_OR, 2}, {"^", OP_BIT_XOR, 2}, {"==", OP_EQ, 2},
+        {"!=", OP_NE, 2}, {"<", OP_LT, 2}, {"<=", OP_LE, 2},
+        {">", OP_GT, 2}, {">=", OP_GE, 2}, {"&&", OP_AND, 2}, {"||", OP_OR, 2},
+        {"+", OP_POS, 1}, {"-", OP_NEG, 1}, {"!", OP_NOT, 1},
+        {"~", OP_BIT_NOT, 1}, {"++", OP_INC, 1}, {"--", OP_DEC, 1}
+    };
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+        char source[32];
+        snprintf(source, sizeof(source), "f(){ %s%s y; }",
+                 cases[i].arity == 2 ? "x " : "", cases[i].symbol);
+        ParseResult ast = parse_source(source);
+        CHECK(ast.status == PARSE_OK);
+        CfgInputFile file = {"ops.spo", ast.root};
+        CfgResult r = cfg_build(&file, 1);
+        parse_result_free(&ast);
+        CHECK(r.status == CFG_OK);
+        const CfgFunction *f = cfg_program_function(r.program, 0);
+        const CfgBlock *body = cfg_block_next(cfg_function_entry(f));
+        const OperationNode *op = operation_operand(cfg_block_operations(body), 0);
+        CHECK(op && operation_kind(op) == cases[i].kind);
+        CHECK(operation_operand_count(op) == cases[i].arity);
+        CHECK(strcmp(operation_text(op), cases[i].symbol) == 0);
+        cfg_result_free(&r);
+    }
     return 1;
 }
 
@@ -134,7 +184,8 @@ static int test_errors(void)
 
 int main(void)
 {
-    if (!test_operations() || !test_flow() || !test_break_context() || !test_errors())
+    if (!test_operations() || !test_operators() || !test_flow() ||
+        !test_break_context() || !test_errors())
         return EXIT_FAILURE;
     puts("PASS: CFG ownership, operations, control flow and diagnostics");
     return EXIT_SUCCESS;
