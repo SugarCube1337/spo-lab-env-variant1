@@ -69,7 +69,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert "literal\\n" + token.replace("\\", "\\\\").replace('"', '\\"') in extended
     for symbol in ("&&", "||", "!", ">=", "!=", "<<", "[]"):
         assert f'label="{symbol}"' in extended
-    assert list(root.iterdir()) == [linear]
+    assert [f.name for f in root.iterdir()] == [linear.name]
     assert "int sum(int a, int b)  [prototype]" in text
     assert "B0 ENTRY -> B1\n  B1 BASIC -> B2\n    seq" in text
     assert ("+\n"

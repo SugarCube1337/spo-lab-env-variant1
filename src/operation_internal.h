@@ -5,8 +5,11 @@
 #include "ast.h"
 
 struct OperationNode {
-    OperationKind kind;
-    char *text;
+    OperationNodeKind kind;
+    union {
+        OperationKind op;
+        char *text;
+    };
     size_t count;
     OperationNode *operands[];
 };

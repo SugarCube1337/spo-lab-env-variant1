@@ -24,8 +24,7 @@ static const struct {
     const char *symbol;
     int arity; /* -1 для переменного числа операндов */
 } operators[] = {
-    [OP_SEQ] = {"seq", -1}, [OP_DECL] = {"decl", -1},
-    [OP_BREAK] = {"break", 0}, [OP_CALL] = {"call", -1}, [OP_INDEX] = {"[]", -1},
+    [OP_CALL] = {"call", -1}, [OP_INDEX] = {"[]", -1},
     [OP_ASSIGN] = {"=", 2}, [OP_ADD] = {"+", 2}, [OP_SUB] = {"-", 2},
     [OP_MUL] = {"*", 2}, [OP_DIV] = {"/", 2}, [OP_MOD] = {"%", 2},
     [OP_SHL] = {"<<", 2}, [OP_SHR] = {">>", 2},
@@ -38,7 +37,7 @@ static const struct {
 };
 
 /* Узел и массив операндов занимают один участок памяти. */
-static OperationNode *make_operation(OperationKind kind, size_t count)
+static OperationNode *make_node(OperationNodeKind kind, size_t count)
 {
     OperationNode *node;
     if (count > (SIZE_MAX - sizeof(*node)) / sizeof(*node->operands)) return NULL;
@@ -69,11 +68,11 @@ static char *copy_type(const AstNode *type)
     return text;
 }
 
-static OperationNode *make_operand(OperationKind kind, const AstNode *source)
+static OperationNode *make_operand(OperationNodeKind kind, const AstNode *source)
 {
-    OperationNode *node = make_operation(kind, 0);
+    OperationNode *node = make_node(kind, 0);
     if (!node) return NULL;
-    node->text = kind == OP_TYPE ? copy_type(source) : copy_text(source->text);
+    node->text = kind == NODE_TYPE ? copy_type(source) : copy_text(source->text);
     if (!node->text) {
         free(node);
         return NULL;
@@ -85,16 +84,17 @@ void operation_free(OperationNode *node)
 {
     if (!node) return;
     for (size_t i = 0; i < node->count; ++i) operation_free(node->operands[i]);
-    free(node->text);
+    if (node->kind == NODE_IDENTIFIER || node->kind == NODE_LITERAL || node->kind == NODE_TYPE)
+        free(node->text);
     free(node);
 }
 
 /* Разворачиваем AST_LIST в массив операндов. */
-static OperationNode *convert(OperationKind kind, const AstNode *first, const AstNode *second,
+static OperationNode *convert(OperationNodeKind kind, const AstNode *first, const AstNode *second,
                               const AstNode *list, size_t count)
 {
     size_t index = 0;
-    OperationNode *node = make_operation(kind, count + (first != NULL) + (second != NULL));
+    OperationNode *node = make_node(kind, count + (first != NULL) + (second != NULL));
     if (!node) return NULL;
     if (first) node->operands[index++] = operation_from_ast(first);
     if (second) node->operands[index++] = operation_from_ast(second);
@@ -109,49 +109,78 @@ static OperationNode *convert(OperationKind kind, const AstNode *first, const As
 
 OperationNode *operation_sequence(const AstNode *list, size_t count)
 {
-    return convert(OP_SEQ, NULL, NULL, list, count);
+    return convert(NODE_SEQ, NULL, NULL, list, count);
+}
+
+static OperationNode *make_operation(OperationKind op, const AstNode *source)
+{
+    OperationNode *node;
+    if (op == OP_CALL || op == OP_INDEX)
+        node = convert(NODE_OPERATION, source->left, NULL, source->right, ast_list_length(source->right));
+    else
+        node = convert(NODE_OPERATION, source->left, source->right, NULL, 0);
+    if (node) node->op = op;
+    return node;
 }
 
 OperationNode *operation_from_ast(const AstNode *node)
 {
-    OperationKind kind;
     switch (node->kind) {
         case AST_EXPRESSION_STMT: return operation_from_ast(node->left);
         case AST_VARIABLE:
             if (!node->right) return operation_from_ast(node->left);
-            return convert(OP_ASSIGN, node->left, node->right, NULL, 0);
+            return make_operation(OP_ASSIGN, node);
         case AST_BINARY:
         case AST_UNARY: {
             int arity = node->kind == AST_UNARY ? 1 : 2;
             for (size_t i = 0; i < sizeof(operators) / sizeof(operators[0]); ++i) {
                 if (operators[i].arity == arity && strcmp(operators[i].symbol, node->text) == 0)
-                    return convert((OperationKind)i, node->left, node->right, NULL, 0);
+                    return make_operation((OperationKind)i, node);
             }
             return NULL;
         }
-        case AST_BREAK:       return make_operation(OP_BREAK, 0);
-        case AST_IDENTIFIER:  return make_operand(OP_IDENTIFIER, node);
+        case AST_BREAK:       return make_node(NODE_BREAK, 0);
+        case AST_IDENTIFIER:  return make_operand(NODE_IDENTIFIER, node);
         case AST_INTEGER:
         case AST_HEX:
         case AST_BITS:
         case AST_BOOL:
         case AST_STRING:
-        case AST_CHAR:        return make_operand(OP_LITERAL, node);
+        case AST_CHAR:        return make_operand(NODE_LITERAL, node);
         case AST_TYPE:
-        case AST_ARRAY_TYPE:  return make_operand(OP_TYPE, node);
-        case AST_DECLARATION: kind = OP_DECL; break;
-        case AST_CALL:        kind = OP_CALL; break;
-        case AST_INDEX:       kind = OP_INDEX; break;
+        case AST_ARRAY_TYPE:  return make_operand(NODE_TYPE, node);
+        case AST_DECLARATION:
+            return convert(NODE_DECL, node->left, NULL, node->right, ast_list_length(node->right));
+        case AST_CALL:        return make_operation(OP_CALL, node);
+        case AST_INDEX:       return make_operation(OP_INDEX, node);
         default: return NULL;
     }
-    return convert(kind, node->left, NULL, node->right, ast_list_length(node->right));
 }
 
-OperationKind operation_kind(const OperationNode *node) { return node->kind; }
+OperationNodeKind operation_node_kind(const OperationNode *node) { return node->kind; }
+
+const OperationKind *operation_kind(const OperationNode *node)
+{
+    return node && node->kind == NODE_OPERATION ? &node->op : NULL;
+}
+
+int operation_is(const OperationNode *node, OperationKind kind)
+{
+    const OperationKind *op = operation_kind(node);
+    return op && *op == kind;
+}
+
 const char *operation_text(const OperationNode *node)
 {
-    return node->text ? node->text : operators[node->kind].symbol;
+    switch (node->kind) {
+        case NODE_OPERATION: return operators[node->op].symbol;
+        case NODE_SEQ:       return "seq";
+        case NODE_DECL:      return "decl";
+        case NODE_BREAK:     return "break";
+        default:             return node->text;
+    }
 }
+
 size_t operation_operand_count(const OperationNode *node) { return node->count; }
 
 const OperationNode *operation_operand(const OperationNode *node, size_t index)
