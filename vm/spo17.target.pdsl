@@ -1,0 +1,275 @@
+architecture spo17 {
+registers:
+    storage ip[32];
+    storage sp[32];
+    storage fp[32];
+    storage inp[8];
+    storage outp[8];
+    storage a[32];
+    storage b[32];
+    storage c[32];
+    storage d[32];
+    view r0 = a;
+    view r1 = b;
+    view r2 = c;
+    view r3 = d;
+
+memory:
+    range ram [0x0000..0xffff] {
+        cell = 8;
+        endianess = little-endian;
+        granularity = 0;
+    }
+    range stk [0x0000..0xffff] {
+        cell = 8;
+        endianess = little-endian;
+        granularity = 0;
+    }
+
+instructions:
+    encode reg field = register {
+        r0 = 00000000, r1 = 00000001, r2 = 00000010, r3 = 00000011
+    };
+    encode wordval field = immediate[32] data;
+    encode addr field = immediate[16] offset;
+
+    instruction hlt = { 00000000 } {
+    };
+    instruction li = { 00000001, reg as dst, wordval as val } {
+        dst = val;
+        ip = ip + 6;
+    };
+    instruction mov = { 00000010, reg as dst, reg as src } {
+        dst = src;
+        ip = ip + 3;
+    };
+    instruction load = { 00000011, reg as dst, addr as pos } {
+        dst = ram:4[pos];
+        ip = ip + 4;
+    };
+    instruction store = { 00000100, reg as src, addr as pos } {
+        ram:4[pos] = src;
+        ip = ip + 4;
+    };
+    instruction lget = { 00000101, reg as dst, addr as pos } {
+        dst = stk:4[fp + pos];
+        ip = ip + 4;
+    };
+    instruction lset = { 00000110, reg as src, addr as pos } {
+        stk:4[fp + pos] = src;
+        ip = ip + 4;
+    };
+    instruction arg = { 00000111, reg as dst, addr as pos } {
+        dst = stk:4[fp - pos];
+        ip = ip + 4;
+    };
+    instruction push = { 00001000, reg as src } {
+        stk:4[sp] = src; sp = sp + 4;
+        ip = ip + 2;
+    };
+    instruction pop = { 00001001, reg as dst } {
+        sp = sp - 4; dst = stk:4[sp];
+        ip = ip + 2;
+    };
+    instruction call = { 00001010, addr as target } {
+        stk:4[sp] = ip + 3; sp = sp + 4; ip = target;
+    };
+    instruction enter = { 00001011, addr as size } {
+        stk:4[sp] = fp;
+        fp = sp + 4;
+        sp = fp;
+        while sp < (fp + size) do {
+            stk:4[sp] = 0;
+            sp = sp + 4;
+        }
+        ip = ip + 3;
+    };
+    instruction leave = { 00001100 } {
+        sp = fp - 4; fp = stk:4[sp];
+        ip = ip + 1;
+    };
+    instruction ret = { 00001101, addr as size } {
+        sp = sp - 4; ip = stk:4[sp]; sp = sp - size;
+    };
+    instruction jmp = { 00001110, addr as target } {
+        ip = target;
+    };
+    instruction jz = { 00001111, reg as src, addr as target } {
+        if src == 0 then ip = target; else ip = ip + 4;
+    };
+    instruction jnz = { 00010000, reg as src, addr as target } {
+        if src != 0 then ip = target; else ip = ip + 4;
+    };
+    instruction rb = { 00010001, reg as dst } {
+        dst = inp;
+        ip = ip + 2;
+    };
+    instruction wb = { 00010010, reg as src } {
+        outp = src;
+        ip = ip + 2;
+    };
+    instruction ldbyte = { 00010011, reg as dst, reg as ptr } {
+        dst = ram:1[ptr];
+        ip = ip + 3;
+    };
+    instruction stbyte = { 00010100, reg as src, reg as ptr } {
+        ram:1[ptr] = src;
+        ip = ip + 3;
+    };
+    instruction add = { 00010101, reg as dst, reg as lhs, reg as rhs } {
+        dst = lhs + rhs;
+        ip = ip + 4;
+    };
+    instruction sub = { 00010110, reg as dst, reg as lhs, reg as rhs } {
+        dst = lhs - rhs;
+        ip = ip + 4;
+    };
+    instruction mul = { 00010111, reg as dst, reg as lhs, reg as rhs } {
+        dst = lhs * rhs;
+        ip = ip + 4;
+    };
+    instruction udiv = { 00011000, reg as dst, reg as lhs, reg as rhs } {
+        dst = lhs / rhs;
+        ip = ip + 4;
+    };
+    instruction umod = { 00011001, reg as dst, reg as lhs, reg as rhs } {
+        dst = lhs % rhs;
+        ip = ip + 4;
+    };
+    instruction band = { 00011010, reg as dst, reg as lhs, reg as rhs } {
+        dst = lhs & rhs;
+        ip = ip + 4;
+    };
+    instruction bor = { 00011011, reg as dst, reg as lhs, reg as rhs } {
+        dst = lhs | rhs;
+        ip = ip + 4;
+    };
+    instruction bxor = { 00011100, reg as dst, reg as lhs, reg as rhs } {
+        dst = lhs ^ rhs;
+        ip = ip + 4;
+    };
+    instruction shl = { 00011101, reg as dst, reg as lhs, reg as rhs } {
+        dst = lhs << rhs;
+        ip = ip + 4;
+    };
+    instruction shr = { 00011110, reg as dst, reg as lhs, reg as rhs } {
+        dst = lhs >> rhs;
+        ip = ip + 4;
+    };
+    instruction eq = { 00011111, reg as dst, reg as lhs, reg as rhs } {
+        dst = lhs == rhs;
+        ip = ip + 4;
+    };
+    instruction ne = { 00100000, reg as dst, reg as lhs, reg as rhs } {
+        dst = lhs != rhs;
+        ip = ip + 4;
+    };
+    instruction ult = { 00100001, reg as dst, reg as lhs, reg as rhs } {
+        dst = lhs < rhs;
+        ip = ip + 4;
+    };
+    instruction ule = { 00100010, reg as dst, reg as lhs, reg as rhs } {
+        dst = lhs <= rhs;
+        ip = ip + 4;
+    };
+    instruction ugt = { 00100011, reg as dst, reg as lhs, reg as rhs } {
+        dst = lhs > rhs;
+        ip = ip + 4;
+    };
+    instruction uge = { 00100100, reg as dst, reg as lhs, reg as rhs } {
+        dst = lhs >= rhs;
+        ip = ip + 4;
+    };
+    instruction lt = { 00100101, reg as dst, reg as lhs, reg as rhs } {
+        dst = (lhs ^ 0x80000000) < (rhs ^ 0x80000000);
+        ip = ip + 4;
+    };
+    instruction le = { 00100110, reg as dst, reg as lhs, reg as rhs } {
+        dst = (lhs ^ 0x80000000) <= (rhs ^ 0x80000000);
+        ip = ip + 4;
+    };
+    instruction gt = { 00100111, reg as dst, reg as lhs, reg as rhs } {
+        dst = (lhs ^ 0x80000000) > (rhs ^ 0x80000000);
+        ip = ip + 4;
+    };
+    instruction ge = { 00101000, reg as dst, reg as lhs, reg as rhs } {
+        dst = (lhs ^ 0x80000000) >= (rhs ^ 0x80000000);
+        ip = ip + 4;
+    };
+    /* Keep magnitudes in the unsigned 32-bit range before division. */
+    instruction div = { 00101001, reg as dst, reg as lhs, reg as rhs } {
+        let x = lhs;
+        let y = rhs;
+        let neg = lhs ^ rhs;
+        if (lhs >> 31) then x = (0 - lhs) & 0xffffffff;
+        if (rhs >> 31) then y = (0 - rhs) & 0xffffffff;
+        dst = x / y;
+        if (neg >> 31) then dst = 0 - dst;
+        ip = ip + 4;
+    };
+    instruction mod = { 00101010, reg as dst, reg as lhs, reg as rhs } {
+        let x = lhs;
+        let y = rhs;
+        let neg = lhs;
+        if (lhs >> 31) then x = (0 - lhs) & 0xffffffff;
+        if (rhs >> 31) then y = (0 - rhs) & 0xffffffff;
+        dst = x % y;
+        if (neg >> 31) then dst = 0 - dst;
+        ip = ip + 4;
+    };
+    instruction bnot = { 00101011, reg as dst, reg as src } {
+        dst = ~src;
+        ip = ip + 3;
+    };
+    instruction lnot = { 00101100, reg as dst, reg as src } {
+        dst = src == 0;
+        ip = ip + 3;
+    };
+
+mnemonics:
+    mnemonic hlt();
+    mnemonic li(dst, val) "{1}, {2}";
+    mnemonic mov(dst, src) "{1}, {2}";
+    mnemonic load(dst, pos) "{1}, {2}";
+    mnemonic store(src, pos) "{1}, {2}";
+    mnemonic lget(dst, pos) "{1}, {2}";
+    mnemonic lset(src, pos) "{1}, {2}";
+    mnemonic arg(dst, pos) "{1}, {2}";
+    mnemonic push(src) "{1}";
+    mnemonic pop(dst) "{1}";
+    mnemonic call(target) "{1}";
+    mnemonic enter(size) "{1}";
+    mnemonic leave();
+    mnemonic ret(size) "{1}";
+    mnemonic jmp(target) "{1}";
+    mnemonic jz(src, target) "{1}, {2}";
+    mnemonic jnz(src, target) "{1}, {2}";
+    mnemonic rb(dst) "{1}";
+    mnemonic wb(src) "{1}";
+    mnemonic ldbyte(dst, ptr) "{1}, {2}";
+    mnemonic stbyte(src, ptr) "{1}, {2}";
+    mnemonic add(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic sub(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic mul(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic udiv(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic umod(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic band(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic bor(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic bxor(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic shl(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic shr(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic eq(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic ne(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic ult(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic ule(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic ugt(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic uge(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic lt(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic le(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic gt(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic ge(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic div(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic mod(dst, lhs, rhs) "{1}, {2}, {3}";
+    mnemonic bnot(dst, src) "{1}, {2}";
+    mnemonic lnot(dst, src) "{1}, {2}";
+}

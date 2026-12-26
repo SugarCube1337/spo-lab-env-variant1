@@ -48,3 +48,6 @@ run_case cfg-dump 0 "$3" --dump examples/basic.spo examples/extended.spo
 run_case cfg-operations 0 "$3" --operations examples/lab2/main.spo examples/extended.spo
 run_case cfg-valid 0 "$3" -o "$tmpdir" examples/lab2/main.spo examples/lab2/helpers.spo
 run_case cfg-invalid 1 "$3" -o "$tmpdir" examples/lab2/invalid.spo examples/invalid.spo
+run_case linear 0 "$3" --asm "$tmpdir/calculator.asm" examples/lab3/calculator.spo
+run_case linear-error 1 "$3" --asm "$tmpdir/error.asm" examples/lab3/invalid.spo
+run_case linear-typed 0 "$3" --typed examples/lab3/basic.spo

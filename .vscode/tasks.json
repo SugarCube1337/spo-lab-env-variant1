@@ -2,6 +2,14 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "ЛР3 — собрать листинги и графы",
+      "type": "shell",
+      "command": "make",
+      "args": ["lab3", "lab3-graphs"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": ["$gcc"]
+    },
+    {
       "label": "make: build",
       "type": "shell",
       "command": "make",

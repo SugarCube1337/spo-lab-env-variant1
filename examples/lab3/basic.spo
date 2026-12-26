@@ -1,0 +1,16 @@
+int writeByte(int value);
+
+int sum(int a, int b) {
+    sum = a + b;
+}
+
+int main() {
+    int x = sum(2, 3 * 4);
+    if (x == 14) {
+        writeByte(65);
+    } else {
+        writeByte(63);
+    }
+    writeByte(10);
+    main = 0;
+}

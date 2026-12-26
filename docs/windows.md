@@ -22,16 +22,28 @@ pacman -S --needed base-devel git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_6
 
 ## 2. Установи PackCC для Windows
 
-PackCC — генератор парсера на C. Его собираем один раз нативным `gcc`. В MSYS2 UCRT64:
+В проекте проверена версия PackCC 3.1.0. С версией 1.2.0 парсер отклонял корректный пример ЛР3. Проверь установленный генератор в MSYS2 UCRT64.
+
+```bash
+"$HOME/tools/packcc/packcc.exe" -v
+```
+
+Если PackCC уже есть в другом каталоге, укажи его путь. Например, для установленной копии на диске C
+
+```bash
+make -B -j4 PACKCC=/c/spo-tools/packcc-new.exe lab3 lab3-graphs
+```
+
+Для новой установки можно собрать генератор нативным `gcc` в MSYS2 UCRT64.
 
 ```bash
 mkdir -p "$HOME/tools/packcc"
-git clone https://github.com/Leandros/PackCC.git "$HOME/tools/packcc/source"
-gcc -O2 -o "$HOME/tools/packcc/packcc.exe" "$HOME/tools/packcc/source/src/packcc.c"
-"$HOME/tools/packcc/packcc.exe" -h
+git clone --branch v3.1.0 --depth 1 https://github.com/arithy/packcc.git "$HOME/tools/packcc/source3"
+gcc -O2 -o "$HOME/tools/packcc/packcc.exe" "$HOME/tools/packcc/source3/src/packcc.c"
+"$HOME/tools/packcc/packcc.exe" -v
 ```
 
-Последняя команда может напечатать справку или сообщение о параметрах, главное — чтобы сам `.exe` запускался. Если PackCC уже есть, укажи его через `make PACKCC=/путь/к/packcc.exe`.
+После замены генератора один раз выполни `make -B -j4 lab3 lab3-graphs`, чтобы заново получить файлы парсера. Готовый калькулятор запускается из PowerShell командой `./tools/remote.ps1 -Listing build/windows/lab3/calculator.asm -Interactive`.
 
 ## 3. Собери и проверь Windows `.exe`
 

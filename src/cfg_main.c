@@ -1,6 +1,7 @@
 #include "cfg.h"
 #include "cfg_text.h"
 #include "dot.h"
+#include "linear.h"
 #include "source_io.h"
 
 #include <errno.h>
@@ -113,23 +114,54 @@ done:
     return ok;
 }
 
+static int write_listing(const CfgProgram *program, const char *path)
+{
+    LinearImage *image = linear_build(program);
+    int ok = 0;
+    if (linear_error(image)) {
+        fprintf(stderr, "linear: %s\n", linear_error(image));
+    } else if (!path) {
+        ok = typed_operations_write_dot(stdout, program, image) && !fflush(stdout);
+        if (!ok) fprintf(stderr, "cannot write typed graph\n");
+    } else {
+        FILE *out = fopen(path, "wb");
+        if (!out) fprintf(stderr, "%s: %s\n", path, strerror(errno));
+        else {
+            ok = linear_write(out, image);
+            if (fclose(out)) ok = 0;
+            if (!ok) fprintf(stderr, "%s: cannot write listing\n", path);
+        }
+    }
+    linear_free(image);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     int first = 1;
-    const char *dir = NULL;
+    const char *dir = NULL, *listing = NULL;
     int dump = argc > 1 && strcmp(argv[1], "--dump") == 0;
     int operations = argc > 1 && strcmp(argv[1], "--operations") == 0;
-    if (dump || operations) {
+    int typed = argc > 1 && strcmp(argv[1], "--typed") == 0;
+    if (dump || operations || typed) {
         first = 2;
-    } else if (argc > 1 && strcmp(argv[1], "-o") == 0) {
-        dir = argv[2];
-        first = 3;
+    } else {
+        while (first + 1 < argc && argv[first][0] == '-') {
+            if (!strcmp(argv[first], "-o") && !dir) dir = argv[first + 1];
+            else if (!strcmp(argv[first], "--asm") && !listing) listing = argv[first + 1];
+            else break;
+            first += 2;
+        }
     }
-    if (argc <= first || (dir && !*dir) ||
-        strcmp(argv[first], "--dump") == 0 || strcmp(argv[first], "--operations") == 0 ||
-        strcmp(argv[first], "-o") == 0) {
-        fprintf(stderr, "usage: %s [--dump | --operations | -o OUTPUT_DIR] INPUT.spo [INPUT.spo ...]\n", argv[0]);
+    if (argc <= first || (dir && !*dir) || (listing && !*listing) || argv[first][0] == '-') {
+        fprintf(stderr, "usage: %s [--dump | --operations | --typed | [--asm FILE] [-o DIR]] INPUT.spo ...\n", argv[0]);
         return EXIT_FAILURE;
+    }
+    for (int i = first; listing && i < argc; ++i) {
+        if (!strcmp(listing, argv[i])) {
+            fprintf(stderr, "output matches input: %s\n", listing);
+            return EXIT_FAILURE;
+        }
     }
     size_t count = (size_t)(argc - first);
     ParseResult *trees = calloc(count, sizeof(*trees));
@@ -161,13 +193,16 @@ int main(int argc, char **argv)
         fprintf(stderr, "%s:%zu:%zu: CFG error: %s\n", d->filename, d->line, d->column, d->message);
     }
     ok = ok && result.status == CFG_OK;
-    if (ok && (dump || operations)) {
+    if (ok && typed) {
+        ok = write_listing(result.program, NULL);
+    } else if (ok && (dump || operations)) {
         ok = operations ? operations_write_dot(stdout, result.program)
                         : cfg_write_text(stdout, result.program);
         if (fflush(stdout) != 0) ok = 0;
         if (!ok) fprintf(stderr, "cannot write to stdout\n");
     } else if (ok) {
-        ok = write_program(result.program, dir, argv[first]);
+        if (listing) ok = write_listing(result.program, listing);
+        if (ok && (!listing || dir)) ok = write_program(result.program, dir, argv[first]);
     }
     cfg_result_free(&result);
     return ok ? EXIT_SUCCESS : EXIT_FAILURE;

@@ -1,0 +1,83 @@
+int readByte();
+int writeByte(int value);
+
+int nextChar() {
+    int c = readByte();
+    while (c == ' ' || c == 9 || c == 10 || c == 13) {
+        c = readByte();
+    }
+    nextChar = c;
+}
+
+bool digit(int c) {
+    digit = c >= '0' && c <= '9';
+}
+
+int printDigits(int n) {
+    if (n <= -10) {
+        printDigits(n / 10);
+    }
+    writeByte('0' - n % 10);
+    printDigits = 0;
+}
+
+int printNumber(int n) {
+    if (n < 0) {
+        writeByte('-');
+    } else {
+        n = -n;
+    }
+    printDigits(n);
+    writeByte(10);
+    printNumber = 0;
+}
+
+int main() {
+    int c = nextChar();
+    int sign = 1;
+    if (c == '-' || c == '+') {
+        if (c == '-') sign = -1;
+        c = nextChar();
+    }
+    int x = 0;
+    bool valid = digit(c);
+    while (digit(c)) {
+        x = x * 10 + (c - '0');
+        c = readByte();
+    }
+    x = sign * x;
+    if (c == ' ' || c == 9 || c == 10 || c == 13) c = nextChar();
+    int op = c;
+    c = nextChar();
+    sign = 1;
+    if (c == '-' || c == '+') {
+        if (c == '-') sign = -1;
+        c = nextChar();
+    }
+    int y = 0;
+    valid = valid && digit(c);
+    while (digit(c)) {
+        y = y * 10 + (c - '0');
+        c = readByte();
+    }
+    y = sign * y;
+    while (c == ' ' || c == 9) c = readByte();
+    valid = valid && (c == 10 || c == 13 || c == 0);
+    int z = 0;
+    if (op == '+') z = x + y;
+    else if (op == '-') z = x - y;
+    else if (op == '*') z = x * y;
+    else if (op == '/' && y != 0) z = x / y;
+    else if (op == '%' && y != 0) z = x % y;
+    else valid = false;
+
+    if (valid) {
+        printNumber(z);
+    } else {
+        writeByte('E');
+        writeByte('R');
+        writeByte('R');
+        writeByte(10);
+    }
+    main = 0;
+}

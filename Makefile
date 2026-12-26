@@ -91,7 +91,7 @@ $(GENERATED_OBJECT): $(PARSER_GENERATED) src/parser_internal.h include/ast.h Mak
 $(TARGET): $(PROJECT_OBJECTS) $(GENERATED_OBJECT)
 	$(CC) $(LDFLAGS) $^ -o $@ $(LDLIBS)
 
-$(CFG_TARGET): $(BUILD_DIR)/cfg_main.o $(BUILD_DIR)/source_io.o $(BUILD_DIR)/cfg_dot.o $(BUILD_DIR)/cfg_text.o $(BUILD_DIR)/dot.o $(CFG_OBJECTS)
+$(CFG_TARGET): $(BUILD_DIR)/cfg_main.o $(BUILD_DIR)/source_io.o $(BUILD_DIR)/cfg_dot.o $(BUILD_DIR)/cfg_text.o $(BUILD_DIR)/dot.o $(BUILD_DIR)/linear.o $(BUILD_DIR)/linear_image.o $(CFG_OBJECTS)
 	$(CC) $(LDFLAGS) $^ -o $@ $(LDLIBS)
 
 $(DIAG_TEST): tests/test_diagnostics.c src/diagnostics.c include/diagnostics.h | $(BUILD_DIR)
@@ -125,8 +125,29 @@ test-unit: $(DIAG_TEST) $(AST_TEST) $(DOT_TEST) $(PARSER_TEST) $(SPEC_TEST) $(CF
 check: all test-unit
 	$(PYTHON) tests/test_ast_text.py
 	$(PYTHON) tests/test_cfg_cli.py $(CFG_TARGET)
+	$(PYTHON) tests/test_linear.py $(CFG_TARGET)
 	sh tests/check.sh $(TARGET)
 	$(MAKE) --no-print-directory artifacts
+
+.PHONY: lab3 lab3-example lab3-graphs
+lab3: $(CFG_TARGET)
+	@mkdir -p $(BUILD_DIR)/lab3
+	$(CFG_TARGET) --asm $(BUILD_DIR)/lab3/basic.asm examples/lab3/basic.spo
+	$(CFG_TARGET) --asm $(BUILD_DIR)/lab3/calculator.asm examples/lab3/calculator.spo
+
+lab3-graphs: INPUT = examples/lab3/basic.spo
+lab3-graphs: DIR = $(BUILD_DIR)/lab3/graphs/$(basename $(notdir $(INPUT)))
+lab3-graphs: $(CFG_TARGET)
+	@mkdir -p "$(DIR)"
+	$(CFG_TARGET) -o "$(DIR)" "$(INPUT)"
+	$(CFG_TARGET) --operations "$(INPUT)" > "$(DIR)/before.dot"
+	$(CFG_TARGET) --typed "$(INPUT)" > "$(DIR)/after.dot"
+	@for graph in "$(DIR)"/*.dot; do dot -Tsvg "$$graph" -o "$${graph%.dot}.svg" || exit 1; done
+
+lab3-example: INPUT = examples/lab3/calculator.spo
+lab3-example: $(CFG_TARGET)
+	@mkdir -p $(BUILD_DIR)/lab3
+	$(CFG_TARGET) --asm "$(BUILD_DIR)/lab3/$(basename $(notdir $(INPUT))).asm" "$(INPUT)"
 
 .PHONY: lab2 lab2-steps lab2-example lab2-pastebin
 

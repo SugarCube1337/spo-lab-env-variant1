@@ -1,4 +1,26 @@
-# СПО — лабораторные №1 и №2, вариант 1
+# СПО — лабораторные работы №1–3
+
+## Лабораторная №3. Линейный код, вариант 17
+
+[Как показать на защите](docs/defense-lab3.md) · [Устройство генератора и результаты](docs/lab3.md) · [Калькулятор](examples/lab3/calculator.spo) · [ВМ spo17](vm/spo17.target.pdsl)
+
+Из корня проекта в PowerShell после [настройки клиента](docs/defense-lab3.md#первая-настройка-на-другой-машине) запусти калькулятор одной командой
+
+```powershell
+./tools/remote.ps1 -Interactive
+```
+
+Скрипт собирает листинг через Ubuntu в WSL и запускает его через RemoteTasks. Введи `17 + 25` и нажми Enter. Калькулятор выведет `42`. Для повторного запуска того же бинарного модуля добавь `-Reuse`.
+
+Для сборки обоих примеров и графов из PowerShell выполни
+
+```powershell
+wsl.exe -d Ubuntu -- make -j4 lab3 lab3-graphs
+```
+
+В терминале Ubuntu та же команда начинается с `make`. В [MSYS2 UCRT64](docs/windows.md) результаты лежат в `build/windows/lab3`. Для запуска уже собранного листинга передай `-Listing` с его путём.
+
+Работы №1 и №2 используют грамматику варианта 1. Статическая проверка типов включается в режимах `--asm` и `--typed` третьей работы.
 
 ## Лабораторная №2. Граф потока управления
 
@@ -68,7 +90,6 @@ int main() {
 }
 ```
 
-# $ PYTHONIOENCODING=utf-8 make PACKCC=/c/spo-tools/packcc-new.exe -j4 check
 ```bash
 make example INPUT=examples/own.spo OUTPUT=build/linux/own
 cat build/linux/own.txt

@@ -102,23 +102,31 @@ int cfg_write_dot(FILE *out, const CfgFunction *f)
 }
 
 /* Нумерация общая для всех деревьев на листе. */
-static size_t write_operation(FILE *out, const OperationNode *op, size_t *next_id)
+static size_t write_operation(FILE *out, const OperationNode *op, size_t *next_id,
+                              const LinearImage *image)
 {
     size_t id = (*next_id)++;
     fprintf(out, "    n%zu [label=\"", id);
+    const char *type = linear_type(image, op);
+    if (type) fprintf(out, "[%s]\\n", type);
     const char *label = operand_label(op);
     if (label) fprintf(out, "%s\\n", label);
     dot_write_escaped(out, operation_text(op));
     size_t count = operation_operand_count(op);
     fputs(count ? "\", fillcolor=\"#e7edf1\"];\n" : "\"];\n", out);
     for (size_t i = 0; i < count; ++i) {
-        size_t child = write_operation(out, operation_operand(op, i), next_id);
+        size_t child = write_operation(out, operation_operand(op, i), next_id, image);
         fprintf(out, "    n%zu -> n%zu [tooltip=\"operand %zu\"];\n", id, child, i);
     }
     return id;
 }
 
 int operations_write_dot(FILE *out, const CfgProgram *program)
+{
+    return typed_operations_write_dot(out, program, NULL);
+}
+
+int typed_operations_write_dot(FILE *out, const CfgProgram *program, const LinearImage *image)
 {
     if (!out || !program) return 0;
     fputs("digraph Operations {\n"
@@ -142,7 +150,7 @@ int operations_write_dot(FILE *out, const CfgProgram *program)
             cfg_print_signature(out, f);
             fprintf(out, "   /   B%zu   %s\"];\n", cfg_block_id(block),
                     cfg_block_kind(block) == CFG_BLOCK_CONDITION ? "CONDITION" : "BASIC");
-            write_operation(out, op, &next_id);
+            write_operation(out, op, &next_id, image);
             fputs("  }\n", out);
         }
     }
