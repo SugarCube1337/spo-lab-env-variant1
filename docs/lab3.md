@@ -30,6 +30,8 @@
 
 ## 3. Структуры данных
 
+В [operation.h](../include/operation.h) `OperationNodeKind` задаёт роль узла дерева. В [linear.c](../src/linear.c) функция `statement` обходит последовательности и объявления. Для `NODE_BREAK` переход уже задан в CFG. Функция `expression_code` обрабатывает имена и литералы, а у `NODE_OPERATION` читает код из `OperationKind`. Тип результата хранится отдельно в `TypedNode`.
+
 Публичный тип `LinearImage` объявлен в [linear.h](../include/linear.h). Его устройство скрыто в [linear_internal.h](../src/linear_internal.h). Состояние генерации хранится в экземпляре `Builder` внутри [linear.c](../src/linear.c).
 
 | Структура | Содержимое |

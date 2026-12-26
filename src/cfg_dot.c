@@ -17,8 +17,8 @@ static void print_expr(FILE *out, const OperationNode *op)
     const OperationNode *left = operation_operand(op, 0);
     const OperationNode *right = operation_operand(op, 1);
     const char *text = operation_text(op);
-    switch (operation_kind(op)) {
-        case OP_SEQ:
+    switch (operation_node_kind(op)) {
+        case NODE_SEQ:
             for (size_t i = 0; i < operation_operand_count(op); ++i) {
                 fputs("\\l", out);
                 print_expr(out, operation_operand(op, i));
@@ -26,13 +26,13 @@ static void print_expr(FILE *out, const OperationNode *op)
             }
             fputs("\\l", out);
             break;
-        case OP_DECL:
+        case NODE_DECL:
             print_expr(out, left);
             fputs(" ", out);
             for (size_t i = 1; i < operation_operand_count(op); ++i) {
                 const OperationNode *var = operation_operand(op, i);
                 if (i != 1) fputs(", ", out);
-                if (operation_kind(var) == OP_ASSIGN) {
+                if (operation_is(var, OP_ASSIGN)) {
                     print_expr(out, operation_operand(var, 0));
                     fputs(" = ", out);
                     print_expr(out, operation_operand(var, 1));
@@ -41,20 +41,21 @@ static void print_expr(FILE *out, const OperationNode *op)
                 }
             }
             break;
-        case OP_CALL:
-        case OP_INDEX:
-            print_expr(out, left);
-            fputs(operation_kind(op) == OP_CALL ? "(" : "[", out);
-            print_list(out, op, 1);
-            fputs(operation_kind(op) == OP_CALL ? ")" : "]", out);
-            break;
-        case OP_IDENTIFIER:
-        case OP_LITERAL:
-        case OP_TYPE:
-        case OP_BREAK:
+        case NODE_IDENTIFIER:
+        case NODE_LITERAL:
+        case NODE_TYPE:
+        case NODE_BREAK:
             dot_write_escaped(out, text);
             break;
-        default:
+        case NODE_OPERATION: {
+            int call = operation_is(op, OP_CALL);
+            if (call || operation_is(op, OP_INDEX)) {
+                print_expr(out, left);
+                fputs(call ? "(" : "[", out);
+                print_list(out, op, 1);
+                fputs(call ? ")" : "]", out);
+                break;
+            }
             if (!right) fputs(text, out);
             fputs("(", out);
             print_expr(out, left);
@@ -64,6 +65,7 @@ static void print_expr(FILE *out, const OperationNode *op)
             }
             fputs(")", out);
             break;
+        }
     }
 }
 
@@ -86,7 +88,7 @@ int cfg_write_dot(FILE *out, const CfgFunction *f)
         if (kind == CFG_BLOCK_ENTRY) fputs("  entry", out);
         if (kind == CFG_BLOCK_EXIT) fputs("  exit", out);
         if (ops) {
-            if (operation_kind(ops) != OP_SEQ) fputs("\\n", out);
+            if (operation_node_kind(ops) != NODE_SEQ) fputs("\\n", out);
             print_expr(out, ops);
         }
         fputs("\"];\n", out);
@@ -163,9 +165,9 @@ static void print_calls(FILE *out, const char *caller, const OperationNode *op)
 {
     /* У прямого вызова операнд 0 содержит имя функции. */
     if (!op) return;
-    if (operation_kind(op) == OP_CALL) {
+    if (operation_is(op, OP_CALL)) {
         const OperationNode *callee = operation_operand(op, 0);
-        if (operation_kind(callee) == OP_IDENTIFIER)
+        if (operation_node_kind(callee) == NODE_IDENTIFIER)
             fprintf(out, "  \"%s\" -> \"%s\";\n", caller, operation_text(callee));
     }
     for (size_t i = 0; i < operation_operand_count(op); ++i)

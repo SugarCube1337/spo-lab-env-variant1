@@ -147,6 +147,8 @@ with tempfile.TemporaryDirectory() as tmp:
                    'if(true || (1/0==0)) writeByte(x+0x30);'
                    'string s="ok"; writeByte(s[0b1]); main=0; }')
     assert run(compile_files(src, lib)) == b'3k'
+    src.write_text('int writeByte(int c); int main(){ int x, y=60; x=y+5; writeByte(x); main=0; }')
+    assert run(compile_files(src)) == b'A'
     for bad, message in [
         ('main(){}', 'missing return type'), ('int f(x); int main(){}', 'missing parameter'),
         ('int main(){bool q=1;}', 'incompatible assignment'),

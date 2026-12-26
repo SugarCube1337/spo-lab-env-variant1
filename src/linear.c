@@ -217,7 +217,7 @@ static const char *expr(Builder *b, const OperationNode *node)
 static const char *call(Builder *b, const OperationNode *node)
 {
     const OperationNode *callee = operation_operand(node, 0);
-    if (operation_kind(callee) != OP_IDENTIFIER) return fail(b, "expected function name", "");
+    if (operation_node_kind(callee) != NODE_IDENTIFIER) return fail(b, "expected function name", "");
     const char *name = operation_text(callee);
     const CfgFunction *f = definition(b->program, name);
     if (!f) return fail(b, "unknown function", name);
@@ -272,7 +272,7 @@ static void narrow(LinearImage *im, const char *type)
 
 static const char *assign(Builder *b, const OperationNode *left, const OperationNode *right)
 {
-    if (operation_kind(left) != OP_IDENTIFIER) return fail(b, "expected writable variable", "");
+    if (operation_node_kind(left) != NODE_IDENTIFIER) return fail(b, "expected writable variable", "");
     const char *name = operation_text(left);
     Local *v = find_local(b, name);
     if (!v) return fail(b, "unknown variable", name);
@@ -288,18 +288,21 @@ static const char *expression_code(Builder *b, const OperationNode *node)
 {
     LinearImage *im = b->image;
     if (im->error) return NULL;
-    OperationKind kind = operation_kind(node);
+    OperationNodeKind role = operation_node_kind(node);
     const char *text = operation_text(node);
-    const OperationNode *left = operation_operand(node, 0);
-    const OperationNode *right = operation_operand(node, 1);
-    if (kind == OP_LITERAL) return literal(b, text);
-    if (kind == OP_IDENTIFIER) {
+    if (role == NODE_LITERAL) return literal(b, text);
+    if (role == NODE_IDENTIFIER) {
         Local *v = find_local(b, text);
         if (!v) return fail(b, "unknown variable", text);
         emit(im, "lget", "r0", v->offset, NULL);
         return v->type;
     }
+    const OperationKind *op = operation_kind(node);
+    if (!op) return fail(b, "expected expression", text);
+    OperationKind kind = *op;
     if (kind == OP_CALL) return call(b, node);
+    const OperationNode *left = operation_operand(node, 0);
+    const OperationNode *right = operation_operand(node, 1);
     if (kind == OP_ASSIGN) return assign(b, left, right);
     if (!left) return fail(b, "missing operand", text);
     const char *a = expr(b, left);
@@ -327,7 +330,7 @@ static const char *expression_code(Builder *b, const OperationNode *node)
         } else if (kind == OP_BIT_NOT) {
             emit(im, "bnot", "r0", "r0", NULL);
         } else if (kind == OP_INC || kind == OP_DEC) {
-            if (operation_kind(left) != OP_IDENTIFIER) return fail(b, "expected variable for", text);
+            if (operation_node_kind(left) != NODE_IDENTIFIER) return fail(b, "expected variable for", text);
             Local *v = find_local(b, operation_text(left));
             emit(im, "li", "r1", "1", NULL);
             emit(im, kind == OP_INC ? "add" : "sub", "r0", "r0", "r1");
@@ -362,15 +365,15 @@ static void statement(Builder *b, const OperationNode *node)
 {
     if (!node || b->image->error) return;
     size_t n = operation_operand_count(node);
-    switch (operation_kind(node)) {
-        case OP_SEQ:
+    switch (operation_node_kind(node)) {
+        case NODE_SEQ:
             for (size_t i = 0; i < n; ++i) statement(b, operation_operand(node, i));
             break;
-        case OP_DECL: {
+        case NODE_DECL: {
             const char *type = operation_text(operation_operand(node, 0));
             for (size_t i = 1; i < n; ++i) {
                 const OperationNode *v = operation_operand(node, i);
-                int init = operation_kind(v) == OP_ASSIGN;
+                int init = operation_is(v, OP_ASSIGN);
                 const char *name = operation_text(init ? operation_operand(v, 0) : v);
                 Local *local = declare(b, name, type);
                 if (!local) return;
@@ -379,7 +382,7 @@ static void statement(Builder *b, const OperationNode *node)
             }
             break;
         }
-        case OP_BREAK: break; /* Цель уже задана ребром CFG. */
+        case NODE_BREAK: break; /* Цель уже задана ребром CFG. */
         default: expr(b, node); break;
     }
 }

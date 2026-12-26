@@ -19,10 +19,10 @@ void cfg_print_signature(FILE *out, const CfgFunction *f)
 
 const char *operand_label(const OperationNode *op)
 {
-    switch (operation_kind(op)) {
-        case OP_IDENTIFIER: return "id";
-        case OP_LITERAL:    return "literal";
-        case OP_TYPE:       return "type";
+    switch (operation_node_kind(op)) {
+        case NODE_IDENTIFIER: return "id";
+        case NODE_LITERAL:    return "literal";
+        case NODE_TYPE:       return "type";
         default:            return NULL;
     }
 }
